@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mis finanzas</title>
+<meta name="description" content="Registro personal de gastos, deudas y ahorro">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#E6EDF0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111D24" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<style>
+@font-face{font-family:"Instrument Sans Variable";src:url(fuente.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{
+  color-scheme:light dark;
+  --fondo:#E6EDF0;--hoja:#FFFFFF;--hundido:#F1F5F7;--linea:#CBD7DD;
+  --tinta:#14303D;--tinta2:#4B6470;--boton:#14303D;--boton-t:#FFFFFF;--alerta:#A32626;
+  /* Colores tomados de los billetes chilenos: 10 mil, 20 mil, 5 mil y mil */
+  --directo:#2767A8;--indirecto:#D9801F;--deuda:#A83A78;--ahorro:#2F8F5B;--libre:#B9C8CF;
+}
+@media (prefers-color-scheme:dark){:root{
+  --fondo:#111D24;--hoja:#1B2A33;--hundido:#243641;--linea:#38505D;
+  --tinta:#EAF1F4;--tinta2:#A5BAC4;--boton:#EAF1F4;--boton-t:#14303D;--alerta:#FF9C94;
+  --directo:#4A8FD6;--indirecto:#C9781F;--deuda:#C9569A;--ahorro:#2F9E66;--libre:#4A626E;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:400 16px/1.45 "Instrument Sans Variable",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+h2{font-size:1.25rem;line-height:1.25;font-weight:650;letter-spacing:-.01em}
+h3{font-size:1rem;font-weight:650}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--directo);outline-offset:2px}
+.nota{color:var(--tinta2);font-size:.9rem}
+.num{white-space:nowrap;font-weight:600}
+.alerta{color:var(--alerta);font-weight:600}
+main{max-width:720px;margin:0 auto;padding:16px 16px 180px}
+.cab{max-width:720px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px 0;display:flex;align-items:center;justify-content:space-between}
+.mes{display:flex;align-items:center;justify-content:space-between;width:100%}
+.mes h1{font-size:1.35rem;font-weight:700;letter-spacing:-.02em;min-width:9.2em;text-align:center}
+.mes button{width:44px;height:44px;border:0;background:none;border-radius:50%;font-size:1.5rem;line-height:1}
+.mes button:hover{background:var(--hoja)}
+section{background:var(--hoja);padding:20px;border-radius:6px;margin-bottom:12px}
+section>.nota{margin-top:4px}
+.fila{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.grande{font-size:clamp(2.1rem,9vw,3rem);line-height:1.1;font-weight:700;letter-spacing:-.035em;margin:2px 0 16px}
+/* La barra del sueldo */
+.barra{display:flex;gap:2px;height:36px}
+.barra i{display:block;min-width:4px;border-radius:4px}
+.ley{list-style:none;margin:14px 0 0;padding:0}
+.ley li{display:flex;align-items:center;gap:10px;padding:5px 0}
+.ley b{margin-left:auto}
+.ley small{width:2.6em;flex:none;text-align:right;color:var(--tinta2);font-size:.9rem}
+.pto{width:12px;height:12px;border-radius:3px;flex:none}
+.c-directo{background:var(--directo)}.c-indirecto{background:var(--indirecto)}.c-deuda{background:var(--deuda)}.c-ahorro{background:var(--ahorro)}.c-libre{background:var(--libre)}
+.cat{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 0;border-top:1px solid var(--linea)}
+.cat:first-of-type{border-top:0;margin-top:8px}
+.cat .mini{display:flex;gap:2px;height:8px;margin-top:6px}
+.cat .mini i{border-radius:2px;min-width:3px}
+.lista{list-style:none;margin:8px 0 0;padding:0}
+.lista>li{border-top:1px solid var(--linea);padding:10px 0;display:flex;align-items:center;gap:12px}
+.lista>li:first-child{border-top:0}
+.lista .cuerpo{flex:1;min-width:0;overflow-wrap:anywhere}
+.lista .toca{border:0;background:none;text-align:left;padding:0;display:flex;flex:1;gap:12px;align-items:center;min-width:0;min-height:44px}
+.dia{margin:18px 0 0;font-size:.95rem;color:var(--tinta2);font-weight:600;display:flex;justify-content:space-between}
+.btn{border:0;background:var(--boton);color:var(--boton-t);border-radius:6px;padding:11px 18px;font-weight:600;min-height:44px}
+.btn.sec{background:var(--hundido);color:var(--tinta)}
+.btn.pel{background:none;color:var(--alerta);padding-inline:8px}
+.btn:disabled{opacity:.5}
+.acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.meta{height:12px;background:var(--hundido);border-radius:6px;overflow:hidden;margin:12px 0 8px}
+.meta i{display:block;height:100%;background:var(--ahorro)}
+input[type=range]{width:100%;height:44px;accent-color:var(--ahorro);margin:0}
+.pct{font-size:3rem;font-weight:700;letter-spacing:-.04em;line-height:1.1;margin-top:12px}
+.sep{border-top:1px solid var(--linea);margin-top:12px;padding-top:12px}
+/* Navegación */
+.pie{position:fixed;inset:auto 0 0;background:var(--hoja);border-top:1px solid var(--linea);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.pie nav{max-width:720px;margin:auto;display:flex}
+.pie nav button{flex:1;border:0;background:none;min-height:56px;font-size:.9rem;color:var(--tinta2);border-top:3px solid transparent;padding:0 2px}
+.pie nav button[aria-current]{color:var(--tinta);font-weight:700;border-top-color:var(--tinta)}
+.anotar{position:fixed;right:max(16px,calc(50% - 344px));bottom:calc(74px + env(safe-area-inset-bottom));z-index:5;padding:14px 22px;border-radius:28px;box-shadow:0 3px 12px #0b1a2155}
+/* Formularios */
+dialog{border:0;border-radius:10px;background:var(--hoja);color:var(--tinta);padding:20px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#0b1a21aa}
+label,.campo{display:block;margin-top:14px;font-weight:600;font-size:.95rem}
+label .nota,.campo .nota{font-weight:400;display:block;margin-top:4px}
+input:not([type=range]):not([type=checkbox]):not([type=radio]),select{display:block;width:100%;min-height:46px;margin-top:5px;padding:8px 12px;border:1px solid var(--tinta2);border-radius:6px;background:var(--hoja);font-size:1rem;font-weight:400}
+input.plata:not([type=range]):not([type=checkbox]):not([type=radio]){font-size:1.7rem;font-weight:650}
+.op{display:flex;gap:8px;margin-top:6px}
+.op label{flex:1;margin:0;font-weight:400}
+.op input{position:absolute;opacity:0}
+.op span{display:block;border:1px solid var(--tinta2);border-radius:6px;padding:10px;text-align:center}
+.op input:checked+span{background:var(--boton);color:var(--boton-t);border-color:var(--boton);font-weight:600}
+.op input:focus-visible+span{outline:3px solid var(--directo);outline-offset:2px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px}
+.chk input{width:22px;height:22px;flex:none;accent-color:var(--directo)}
+.err{color:var(--alerta);font-weight:600;margin-top:12px}
+.err:empty{display:none}
+#aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(136px + env(safe-area-inset-bottom));background:var(--tinta);color:var(--fondo);padding:10px 16px;border-radius:6px;display:flex;gap:14px;align-items:center;z-index:9;max-width:calc(100vw - 24px)}
+#aviso[hidden]{display:none}
+#aviso button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;min-height:32px}
+/* Gráfico */
+.graf{position:relative;margin-top:14px;touch-action:pan-y}
+.graf svg{display:block;width:100%;height:auto;overflow:visible}
+.graf text{fill:var(--tinta2);font-size:12px}
+.tip{position:absolute;top:0;background:var(--tinta);color:var(--fondo);padding:6px 10px;border-radius:4px;font-size:.85rem;pointer-events:none;white-space:nowrap}
+.tip[hidden]{display:none}
+.leyg{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem;margin-top:12px}
+.leyg i{display:inline-block;width:20px;height:0;border-top:3px solid var(--deuda);vertical-align:middle;margin-right:6px}
+.leyg i.e{border-color:var(--ahorro)}
+.tabla{overflow:auto;max-height:420px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--linea);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+thead th{position:sticky;top:0;background:var(--hoja)}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+</style>
+</head>
+<body>
+<header class="cab"><div class="mes" id="mes"></div></header>
+<main id="vista"></main>
+<button class="btn anotar" data-a="gasto-nuevo">Anotar gasto</button>
+<div class="pie"><nav id="nav" aria-label="Secciones"></nav></div>
+<div id="aviso" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="archivo" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* ============ Utilidades ============ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const clp=n=>{n=Math.round(n)||0;return (n<0?"-$":"$")+Math.abs(n).toString().replace(/\B(?=(\d{3})+$)/g,".")};
+const aNum=s=>parseInt(String(s).replace(/\D/g,""),10)||0;
+const p2=n=>String(n).padStart(2,"0");
+const hoy=()=>{const d=new Date();return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())};
+const mesHoy=()=>hoy().slice(0,7);
+const idx=m=>{const[a,b]=m.split("-").map(Number);return a*12+b-1};
+const deIdx=i=>Math.floor(i/12)+"-"+p2(i%12+1);
+const masMes=(m,n)=>deIdx(idx(m)+n);
+const MES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const nomMes=m=>MES[+m.slice(5)-1]+" "+m.slice(0,4);
+const corto=m=>MES[+m.slice(5)-1].slice(0,3)+" "+m.slice(2,4);
+const may=s=>s[0].toUpperCase()+s.slice(1);
+const plural=(n,a,b)=>n+" "+(n===1?a:b);
+const duracion=n=>{const a=Math.floor(n/12),r=n%12;return [a&&plural(a,"año","años"),r&&plural(r,"mes","meses")].filter(Boolean).join(" y ")||"este mes"};
+const suma=(l,f)=>l.reduce((t,x)=>t+f(x),0);
+
+/* ============ Datos (solo en este dispositivo) ============ */
+const CLAVE="mis-finanzas:v1";
+const base=()=>({version:1,sueldos:{},gastos:[],deudas:[],fondo:[],metaMeses:3,pct:20,
+  categorias:[["hogar","Hogar","directo"],["super","Supermercado","directo"],["cuentas","Cuentas y servicios","directo"],["transporte","Transporte","directo"],["salud","Salud","directo"],["ocio","Ocio","indirecto"],["suscripciones","Suscripciones","indirecto"],["personal","Ropa y personal","indirecto"],["otros","Otros","indirecto"]].map(([id,nombre,tipo])=>({id,nombre,tipo}))});
+let sinGuardar=false;
+const MESRE=/^\d{4}-(0[1-9]|1[0-2])$/, DIARE=/^\d{4}-(0[1-9]|1[0-2])-\d\d$/;
+/* Revisa un respaldo antes de aceptarlo; devuelve null si no calza */
+function validar(o){
+  if(!o||typeof o!=="object"||o.version!==1)return null;
+  const n=Number.isFinite;
+  if(![o.gastos,o.deudas,o.fondo,o.categorias].every(Array.isArray)||!o.sueldos||typeof o.sueldos!=="object")return null;
+  if(!Object.entries(o.sueldos).every(([m,s])=>MESRE.test(m)&&s&&n(s.sueldo)&&n(s.otros)))return null;
+  if(!o.gastos.every(g=>g&&DIARE.test(g.fecha)&&n(g.monto)&&g.id))return null;
+  if(!o.fondo.every(f=>f&&DIARE.test(f.fecha)&&n(f.monto)&&f.id))return null;
+  if(!o.categorias.length||!o.categorias.every(c=>c&&c.id&&c.nombre))return null;
+  if(!o.deudas.every(d=>d&&d.id&&n(d.saldo)&&n(d.tasa)&&n(d.cuota)&&MESRE.test(d.desde)&&Array.isArray(d.pagos)&&d.pagos.every(p=>p&&DIARE.test(p.fecha)&&n(p.monto))))return null;
+  return Object.assign(base(),o);
+}
+function cargar(){
+  let t=null;
+  try{t=localStorage.getItem(CLAVE)}catch{sinGuardar=true}
+  if(!t)return base();
+  let v=null;try{v=validar(JSON.parse(t))}catch{}
+  if(!v){try{localStorage.setItem(CLAVE+":danado",t)}catch{}return base()}
+  return v;
+}
+let D=cargar();
+function guardar(){try{localStorage.setItem(CLAVE,JSON.stringify(D));sinGuardar=false}catch{sinGuardar=true}pintar()}
+/* Si la app está abierta en dos pestañas, ambas quedan iguales */
+addEventListener("storage",e=>{if(e.key===CLAVE){D=cargar();pintar()}});
+
+/* ============ Cálculos ============ */
+const cat=id=>D.categorias.find(c=>c.id===id)||{id:"",nombre:"Sin categoría",tipo:"indirecto"};
+const gastosDe=m=>D.gastos.filter(g=>g.fecha.startsWith(m));
+/* El sueldo se arrastra desde el último mes anotado; los otros ingresos no */
+function ingresoDe(m){
+  if(D.sueldos[m])return{...D.sueldos[m],propio:true};
+  const ant=Object.keys(D.sueldos).filter(k=>k<m).sort().pop();
+  return{sueldo:ant?D.sueldos[ant].sueldo:0,otros:0,propio:false};
+}
+/* Saldo de una deuda al mes m: aplica interés por mes transcurrido y descuenta pagos */
+function saldoDe(d,m=mesHoy()){
+  let s=d.saldo,ult=idx(d.desde);const r=d.tasa/100;
+  const crece=k=>{if(k>ult){s*=Math.pow(1+r,k-ult);ult=k}};
+  d.pagos.filter(p=>!p.previo).sort((a,b)=>a.fecha<b.fecha?-1:1).forEach(p=>{crece(idx(p.fecha.slice(0,7)));s=Math.max(0,s-p.monto)});
+  crece(idx(m));
+  return s<1?0:s;
+}
+const pagadoEn=(d,m)=>suma(d.pagos.filter(p=>p.fecha.startsWith(m)),p=>p.monto);
+/* Proyección mes a mes. El extra va a la deuda con mayor interés, desde el próximo mes */
+function proyectar(deudas,extra=0,tope=600){
+  const m0=mesHoy(),L=deudas.map(d=>({d,s:saldoDe(d),r:d.tasa/100,pagado:pagadoEn(d,m0)>0,fin:null,interes:0})).filter(x=>x.s>0);
+  const inicial=suma(L,x=>x.s),meses=[];let interes=0;
+  for(let i=0;i<tope&&L.some(x=>x.s>0);i++){
+    const m=masMes(m0,i);let pago=0,intMes=0;const por={};
+    for(const x of L){
+      if(x.s<=0)continue;
+      if(i>0){const n=x.s*x.r;x.s+=n;x.interes+=n;intMes+=n}
+      if(i===0&&x.pagado)continue;
+      const p=Math.min(x.d.cuota,x.s);x.s-=p;pago+=p;por[x.d.id]=p;
+    }
+    if(i>0){let e=extra;
+      for(const x of [...L].filter(x=>x.s>0).sort((a,b)=>b.r-a.r||a.s-b.s)){const p=Math.min(e,x.s);x.s-=p;e-=p;pago+=p;if(e<=0)break}}
+    for(const x of L){if(x.s<1)x.s=0;if(x.s===0&&!x.fin)x.fin=m}
+    interes+=intMes;
+    meses.push({m,pago,interes:intMes,total:suma(L,x=>x.s),por});
+  }
+  return{inicial,meses,interes,termina:L.every(x=>x.s<=0),fin:Object.fromEntries(L.map(x=>[x.d.id,x.fin])),int:Object.fromEntries(L.map(x=>[x.d.id,x.interes]))};
+}
+function deudasDelMes(m){
+  const P=m>=mesHoy()?proyectar(D.deudas).meses.find(x=>x.m===m):null;
+  return D.deudas.map(d=>{const pagado=pagadoEn(d,m),pend=pagado?0:(P&&P.por[d.id])||0;return{d,pagado,pend,monto:pagado+pend}}).filter(x=>x.monto>0);
+}
+function resumen(m){
+  const g=gastosDe(m),ing=ingresoDe(m),ingreso=ing.sueldo+ing.otros;
+  const directo=suma(g.filter(x=>x.tipo==="directo"),x=>x.monto),indirecto=suma(g.filter(x=>x.tipo!=="directo"),x=>x.monto);
+  const ds=deudasDelMes(m),deuda=suma(ds,x=>x.monto);
+  const restante=ingreso-directo-indirecto-deuda;
+  const aporte=D.fondo.find(f=>f.mes===m),ahorro=aporte?aporte.monto:0;
+  return{g,ing,ingreso,directo,indirecto,ds,deuda,restante,aporte,ahorro,libre:restante-ahorro};
+}
+/* Meta = meses × (costos directos promedio de hasta 3 meses con datos + cuotas vigentes) */
+function metaFondo(){
+  const ms=[...new Set(D.gastos.filter(g=>g.tipo==="directo").map(g=>g.fecha.slice(0,7)))].filter(m=>m<=mesHoy()).sort();
+  const cerrados=ms.filter(m=>m<mesHoy()),usa=(cerrados.length?cerrados:ms).slice(-3);
+  const dir=usa.length?suma(usa,m=>suma(gastosDe(m).filter(g=>g.tipo==="directo"),g=>g.monto))/usa.length:0;
+  const cuotas=suma(D.deudas.filter(d=>saldoDe(d)>0),d=>Math.min(d.cuota,saldoDe(d)));
+  return{mensual:dir+cuotas,dir,cuotas,meta:(dir+cuotas)*D.metaMeses};
+}
+const saldoFondo=()=>suma(D.fondo,f=>f.monto);
+/* Gastos fijos de meses anteriores que aún no están anotados en el mes m */
+function fijosPendientes(m){
+  if(m>mesHoy())return[];
+  const ult={};
+  D.gastos.filter(g=>g.serie&&g.fecha.slice(0,7)<m).sort((a,b)=>a.fecha<b.fecha?-1:1).forEach(g=>ult[g.serie]=g);
+  const ya=new Set(gastosDe(m).map(g=>g.serie));
+  return Object.values(ult).filter(g=>g.fijo&&!ya.has(g.serie));
+}
+
+/* ============ Vistas ============ */
+let vista="mes",M=mesHoy(),filtro="",extra=0;
+const NAV=[["mes","Mes"],["gastos","Gastos"],["deudas","Deudas"],["fondo","Ahorro"],["ajustes","Ajustes"]];
+function pintar(){
+  const conMes=vista==="mes"||vista==="gastos";
+  $("#mes").innerHTML=conMes
+    ?`<button data-a="mes-ant" aria-label="Mes anterior">‹</button><h1>${may(nomMes(M))}</h1><button data-a="mes-sig" aria-label="Mes siguiente">›</button>`
+    :`<h1 style="text-align:left;line-height:44px">${{deudas:"Deudas",fondo:"Ahorro",ajustes:"Ajustes"}[vista]}</h1>`;
+  $("#nav").innerHTML=NAV.map(([k,t])=>`<button data-a="ir" data-v="${k}"${k===vista?' aria-current="page"':""}>${t}</button>`).join("");
+  $(".anotar").hidden=!conMes;$(".anotar").style.display=conMes?"":"none";
+  $("#vista").innerHTML=(sinGuardar?`<section role="alert"><p class="alerta">Este navegador no está guardando los datos.</p><p class="nota">Abre la app desde su dirección de GitHub Pages y fuera del modo incógnito.</p></section>`:"")
+    +{mes:vMes,gastos:vGastos,deudas:vDeudas,fondo:vFondo,ajustes:vAjustes}[vista]();
+  if(vista==="deudas")graficar();
+}
+const pc=(a,b)=>b>0?Math.round(a/b*100)+"%":"";
+function vMes(){
+  const r=resumen(M);
+  if(!r.ingreso&&!r.g.length&&!r.ds.length)return`<section><h2>¿Cuánto ganas al mes?</h2><p class="nota">Anota tu sueldo líquido, lo que llega a tu cuenta. Con eso la app calcula cuánto te va quedando.</p><div class="acc"><button class="btn" data-a="sueldo">Anotar sueldo</button></div></section>${vFijos()}`;
+  const partes=[["directo","Costos directos",r.directo],["indirecto","Costos indirectos",r.indirecto],["deuda","Cuotas de deudas",r.deuda],["ahorro","Ahorro",r.ahorro],["libre","Te queda libre",Math.max(0,r.libre)]];
+  const falta=r.libre<0;
+  const porCat=D.categorias.concat(cat("")).map(c=>{const l=r.g.filter(g=>cat(g.cat).id===c.id);return{c,n:l.length,d:suma(l.filter(g=>g.tipo==="directo"),g=>g.monto),i:suma(l.filter(g=>g.tipo!=="directo"),g=>g.monto)}}).filter(x=>x.n).sort((a,b)=>b.d+b.i-a.d-a.i);
+  const mx=porCat.length?porCat[0].d+porCat[0].i:1;
+  return`<section>
+    <div class="fila"><p>${falta?"Te pasaste por":"Te queda libre"}</p><button class="btn sec" data-a="sueldo">${r.ingreso?"Cambiar sueldo":"Anotar sueldo"}</button></div>
+    <p class="grande${falta?" alerta":""}">${clp(Math.abs(r.libre))}</p>
+    <div class="barra" aria-hidden="true">${partes.filter(p=>p[2]>0).map(p=>`<i class="c-${p[0]}" style="flex:${p[2]} 1 0" title="${p[1]}: ${clp(p[2])}"></i>`).join("")}</div>
+    <ul class="ley">${partes.map(p=>`<li><span class="pto c-${p[0]}"></span>${p[1]}<b class="num">${clp(p[2])}</b><small>${pc(p[2],r.ingreso)}</small></li>`).join("")}</ul>
+    <p class="nota sep">Ingresos del mes: ${clp(r.ingreso)}${r.ing.otros?` (sueldo ${clp(r.ing.sueldo)} y otros ${clp(r.ing.otros)})`:""}${!r.ing.propio&&r.ingreso?". Es el mismo sueldo del mes anterior; cámbialo si varió.":""}</p>
+  </section>
+  ${vFijos()}
+  <section><h2>En qué se va</h2>
+    ${porCat.length?porCat.map(x=>`<button class="cat" data-a="ver-cat" data-id="${esc(x.c.id)}"><span class="fila"><span>${esc(x.c.nombre)}</span><span class="num">${clp(x.d+x.i)}</span></span><span class="mini">${x.d?`<i class="c-directo" style="width:${x.d/mx*100}%"></i>`:""}${x.i?`<i class="c-indirecto" style="width:${x.i/mx*100}%"></i>`:""}</span></button>`).join("")
+    :`<p class="nota">Aún no hay gastos en ${nomMes(M)}. Usa «Anotar gasto» para partir.</p>`}
+    <p class="nota sep"><strong>Directos</strong> son los que necesitas sí o sí para vivir y trabajar. <strong>Indirectos</strong> son los que podrías recortar.</p>
+  </section>
+  ${r.ds.length?`<section><div class="fila"><h2>Cuotas del mes</h2><span class="num">${clp(r.deuda)}</span></div><ul class="lista">${r.ds.map(x=>`<li><span class="cuerpo">${esc(x.d.nombre)}<br><span class="nota">${x.pend?"Por pagar":"Pagada"}</span></span><span class="num">${clp(x.monto)}</span>${x.pend&&M===mesHoy()?`<button class="btn sec" data-a="pagar" data-id="${esc(x.d.id)}">Pagar</button>`:""}</li>`).join("")}</ul></section>`:""}
+  ${vAhorroMes(r)}`;
+}
+function vFijos(){
+  const f=fijosPendientes(M);if(!f.length)return"";
+  return`<section><h2>Gastos fijos por anotar</h2><p class="nota">Los pagaste antes y aún no están en ${nomMes(M)}.</p><ul class="lista">${f.map(g=>`<li><span class="cuerpo">${esc(g.desc||cat(g.cat).nombre)}<br><span class="num">${clp(g.monto)}</span></span><button class="btn pel" data-a="fijo-no" data-id="${esc(g.id)}">Ya no va</button><button class="btn sec" data-a="fijo-si" data-id="${esc(g.id)}">Anotar</button></li>`).join("")}</ul>${f.length>1?`<div class="acc"><button class="btn" data-a="fijos-todos">Anotar los ${f.length}</button></div>`:""}</section>`;
+}
+function vAhorroMes(r){
+  if(!r.ingreso)return"";
+  if(r.restante<=0)return`<section><h2>Fondo de emergencia</h2><p>Este mes no queda restante para ahorrar.</p><p class="nota">Revisa primero los costos indirectos: son ${clp(r.indirecto)}.</p>${r.aporte?`<div class="acc"><button class="btn sec" data-a="ahorro-quitar">Devolver los ${clp(r.ahorro)} apartados</button></div>`:""}</section>`;
+  const v=r.aporte?r.aporte.pct:D.pct;
+  return`<section><h2>¿Qué % del restante de tu sueldo quieres destinar al ahorro?</h2>
+    <p class="nota">Después de gastos y cuotas te quedan ${clp(r.restante)}.</p>
+    <p class="pct"><output id="pv">${v}%</output></p>
+    <input type="range" id="pct" min="0" max="100" step="5" value="${v}" data-r="${r.restante}" aria-label="Porcentaje del restante para ahorrar">
+    <p id="ptxt">${txtPct(r.restante,v)}</p>
+    <div class="acc"><button class="btn" data-a="ahorro-ok">${r.aporte?"Actualizar ahorro":"Apartar para ahorro"}</button>${r.aporte?`<button class="btn pel" data-a="ahorro-quitar">Quitar</button>`:""}</div>
+    ${r.aporte?`<p class="nota" style="margin-top:12px">Ya apartaste ${clp(r.ahorro)} este mes.${Math.abs(r.ahorro-r.restante*r.aporte.pct/100)>1?" Tus gastos cambiaron desde entonces; actualízalo si quieres ajustar el monto.":""}</p>`:`<p class="nota" style="margin-top:12px">Conviene decidirlo a fin de mes o dejarlo listo al recibir el sueldo y ajustarlo después.</p>`}
+  </section>`;
+}
+const txtPct=(r,v)=>`Apartas <strong>${clp(r*v/100)}</strong> y te quedan <strong>${clp(r-Math.round(r*v/100))}</strong> para usar.`;
+
+function vGastos(){
+  const todos=gastosDe(M),l=todos.filter(g=>!filtro||(filtro.startsWith("t:")?g.tipo===filtro.slice(2):cat(g.cat).id===filtro.slice(2))).sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:0);
+  const dias=[...new Set(l.map(g=>g.fecha))];
+  const o=(v,t)=>`<option value="${esc(v)}"${v===filtro?" selected":""}>${esc(t)}</option>`;
+  return`<section><div class="fila"><h2>Gastos</h2><span class="num">${clp(suma(l,g=>g.monto))}</span></div>
+   <label>Mostrar<select id="filtro">${o("","Todos")}${o("t:directo","Solo costos directos")}${o("t:indirecto","Solo costos indirectos")}${D.categorias.map(c=>o("c:"+c.id,c.nombre)).join("")}${todos.some(g=>!cat(g.cat).id)?o("c:","Sin categoría"):""}</select></label>
+   ${dias.map(d=>{const dl=l.filter(g=>g.fecha===d);const f=new Date(d+"T12:00");return`<p class="dia"><span>${may(["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][f.getDay()])} ${f.getDate()}</span><span>${clp(suma(dl,g=>g.monto))}</span></p><ul class="lista">${dl.map(g=>`<li><button class="toca" data-a="gasto-ed" data-id="${esc(g.id)}"><span class="pto c-${g.tipo==="directo"?"directo":"indirecto"}"></span><span class="cuerpo">${esc(g.desc||cat(g.cat).nombre)}<br><span class="nota">${esc(cat(g.cat).nombre)}, ${g.tipo==="directo"?"directo":"indirecto"}${g.fijo?", fijo":""}</span></span><span class="num">${clp(g.monto)}</span></button></li>`).join("")}</ul>`}).join("")||`<p class="nota" style="margin-top:16px">${todos.length?"Ningún gasto calza con este filtro.":"Aún no hay gastos en este mes."}</p>`}
+   </section>`;
+}
+function vDeudas(){
+  const btn=`<button class="btn" data-a="deuda-nueva">Agregar deuda</button>`;
+  if(!D.deudas.length)return`<section><h2>Anota todas tus deudas</h2><p class="nota">Créditos, tarjetas, casas comerciales o plata que te prestaron. Con el saldo y la cuota verás cuándo terminas de pagar cada una.</p><div class="acc">${btn}</div></section>`;
+  const P=proyectar(D.deudas),act=D.deudas.filter(d=>saldoDe(d)>0),pag=D.deudas.filter(d=>saldoDe(d)<=0);
+  const u=P.meses.at(-1);
+  const card=d=>{const s=saldoDe(d),f=P.fin[d.id],ya=pagadoEn(d,mesHoy())>0;
+    return`<li style="display:block"><div class="fila"><h3 class="cuerpo">${esc(d.nombre)}</h3><span class="num">${clp(s)}</span></div>
+    <p class="nota">Cuota ${clp(d.cuota)}${d.tasa?`, interés ${String(d.tasa).replace(".",",")}% mensual`:", sin interés adicional"}</p>
+    ${f?`<p>Terminas en <strong>${nomMes(f)}</strong>${P.int[d.id]>=1?` y pagarás ${clp(P.int[d.id])} en intereses`:""}.</p>`:d.cuota<=s*d.tasa/100?`<p class="alerta">La cuota no alcanza a cubrir el interés del mes (${clp(s*d.tasa/100)}). Así la deuda crece.</p>`:`<p class="alerta">Con esta cuota tardarías más de 50 años.</p>`}
+    <div class="acc" style="margin-top:8px"><button class="btn sec" data-a="pagar" data-id="${esc(d.id)}">${ya?"Registrar otro pago":"Registrar pago"}</button><button class="btn sec" data-a="deuda-ed" data-id="${esc(d.id)}">Editar</button></div></li>`};
+  return`<section><p>Debes en total</p><p class="grande">${clp(P.inicial)}</p>
+    ${act.length?P.termina?`<p>Quedas sin deudas en <strong>${nomMes(u.m)}</strong>${idx(u.m)>idx(mesHoy())?` (faltan ${duracion(idx(u.m)-idx(mesHoy()))})`:""}. Intereses que faltan por pagar: <strong>${clp(P.interes)}</strong>.</p>`:`<p class="alerta">Con las cuotas actuales no terminas de pagar todo. Revisa las deudas marcadas abajo.</p>`:`<p>No tienes deudas pendientes.</p>`}
+    <div class="acc">${btn}</div></section>
+  ${act.length?`<section><h2>Proyección</h2>
+    <label>¿Cuánto podrías pagar de más cada mes?<input id="extra" inputmode="numeric" data-plata value="${extra?clp(extra):""}" placeholder="$0"><span class="nota">Se abona primero a la deuda con mayor interés, desde el próximo mes.</span></label>
+    <div id="proy"></div></section>
+  <section><h2>Tus deudas</h2><ul class="lista">${act.map(card).join("")}</ul></section>`:""}
+  ${pag.length?`<section><h2>Pagadas</h2><ul class="lista">${pag.map(d=>`<li><button class="toca" data-a="deuda-ed" data-id="${esc(d.id)}"><span class="cuerpo">${esc(d.nombre)}</span><span class="nota">Ver</span></button></li>`).join("")}</ul></section>`:""}`;
+}
+function graficar(){
+  const c=$("#proy");if(!c)return;
+  const A=proyectar(D.deudas),B=extra>0?proyectar(D.deudas,extra):null;
+  const largo=Math.min(120,Math.max(A.termina?A.meses.length:60,2));
+  const serie=P=>{const v=[P.inicial,...P.meses.map(x=>x.total)];return Array.from({length:largo+1},(_,i)=>i<v.length?v[i]:P.termina?0:v.at(-1))};
+  const a=serie(A),b=B&&serie(B),W=Math.max(280,Math.min(680,c.clientWidth)),H=220,I=58,T=10,Bm=26,an=W-I-8,al=H-T-Bm;
+  const mx0=Math.max(...a,1),e=Math.pow(10,Math.floor(Math.log10(mx0))),paso=[.25,.5,1,2,2.5,5].map(k=>k*e).find(k=>mx0/k<=4)||5*e,mx=Math.ceil(mx0/paso)*paso;
+  const X=i=>I+an*i/largo,Y=v=>T+al*(1-v/mx),linea=s=>s.map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)).join("");
+  const eje=v=>v===0?"$0":v>=1e6?"$"+String(+(v/1e6).toFixed(2)).replace(".",",")+" M":"$"+String(+(v/1e3).toFixed(1)).replace(".",",")+" mil";
+  /* el punto 0 es el saldo de hoy; el punto i es el cierre del mes i-1 */
+  const rot=i=>i?corto(A.meses[i-1]?.m||masMes(mesHoy(),i-1)):"Hoy";
+  const marcas=[0,Math.round(largo/2),largo];
+  let txt="";
+  if(B){if(B.termina&&A.termina){const dif=A.meses.length-B.meses.length;txt=`<p style="margin-top:14px">Con ${clp(extra)} más al mes terminas en <strong>${nomMes(B.meses.at(-1).m)}</strong>${dif?`, ${duracion(dif)} antes,`:""} y ahorras <strong>${clp(A.interes-B.interes)}</strong> en intereses.</p>`}
+    else txt=B.termina?`<p style="margin-top:14px">Con ${clp(extra)} más al mes sí terminas de pagar, en <strong>${nomMes(B.meses.at(-1).m)}</strong>.</p>`:`<p class="alerta" style="margin-top:14px">Con ${clp(extra)} más al mes todavía no alcanza para terminar de pagar.</p>`}
+  const Q=B||A,filas=Q.meses.slice(0,120);
+  c.innerHTML=`${txt}${B?`<div class="leyg"><span><i></i>Con tus cuotas actuales</span><span><i class="e"></i>Pagando de más</span></div>`:`<p class="nota" style="margin-top:14px">Saldo total de tus deudas al cierre de cada mes</p>`}
+  <div class="graf"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo total de deudas proyectado mes a mes. Los valores están en la tabla de abajo.">
+   ${Array.from({length:Math.round(mx/paso)+1},(_,k)=>`<line x1="${I}" x2="${W-8}" y1="${Y(k*paso)}" y2="${Y(k*paso)}" stroke="var(--linea)"/><text x="${I-8}" y="${Y(k*paso)+4}" text-anchor="end">${eje(k*paso)}</text>`).join("")}
+   ${marcas.map((i,k)=>`<text x="${X(i)}" y="${H-6}" text-anchor="${["start","middle","end"][k]}">${rot(i)}</text>`).join("")}
+   ${B?"":`<path d="${linea(a)}L${X(largo)} ${Y(0)}L${X(0)} ${Y(0)}Z" fill="var(--deuda)" opacity=".1"/>`}
+   <path d="${linea(a)}" fill="none" stroke="var(--deuda)" stroke-width="2" stroke-linejoin="round"/>
+   ${b?`<path d="${linea(b)}" fill="none" stroke="var(--ahorro)" stroke-width="2" stroke-linejoin="round"/>`:""}
+   <line id="cruz" y1="${T}" y2="${T+al}" stroke="var(--tinta2)" visibility="hidden"/></svg><div class="tip" hidden></div></div>
+  <details><summary>Ver mes a mes</summary><div class="tabla" tabindex="0"><table><thead><tr><th>Mes</th><th>Pagas</th><th>Interés</th><th>Saldo</th></tr></thead><tbody>${filas.map(x=>`<tr><td>${may(corto(x.m))}</td><td>${clp(x.pago)}</td><td>${clp(x.interes)}</td><td>${clp(x.total)}</td></tr>`).join("")}</tbody></table></div>${Q.meses.length>120?`<p class="nota">Se muestran los primeros 10 años.</p>`:""}</details>`;
+  const g=c.querySelector(".graf"),tip=g.querySelector(".tip"),cr=g.querySelector("#cruz");
+  const mover=ev=>{const q=g.getBoundingClientRect(),z=q.width/W,i=Math.max(0,Math.min(largo,Math.round(((ev.clientX-q.left)/z-I)/an*largo)));
+    cr.setAttribute("x1",X(i));cr.setAttribute("x2",X(i));cr.setAttribute("visibility","visible");
+    tip.hidden=false;tip.innerHTML=`<strong>${may(rot(i))}</strong><br>${b?"Actual: ":""}${clp(a[i])}${b?`<br>Pagando de más: ${clp(b[i])}`:""}`;
+    tip.style.left=Math.max(0,Math.min(q.width-tip.offsetWidth,X(i)*z-tip.offsetWidth/2))+"px"};
+  const fuera=()=>{tip.hidden=true;cr.setAttribute("visibility","hidden")};
+  g.onpointermove=mover;g.onpointerdown=mover;g.onpointerleave=fuera;
+}
+function vFondo(){
+  const s=saldoFondo(),F=metaFondo(),em=Math.min(s,F.meta),lib=Math.max(0,s-F.meta);
+  const ult=D.fondo.filter(f=>f.mes).sort((a,b)=>a.mes<b.mes?-1:1).at(-1),falta=F.meta-s;
+  const n=ult&&ult.monto>0&&falta>0?Math.ceil(falta/ult.monto):0;
+  return`<section><p>Tienes ahorrado</p><p class="grande">${clp(s)}</p>
+   ${F.meta>0?`<div class="fila"><h2>Fondo de emergencia</h2><span class="num">${Math.floor(em/F.meta*100)}%</span></div>
+    <div class="meta" role="progressbar" aria-label="Avance del fondo de emergencia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.max(0,em)/F.meta*100)}"><i style="width:${Math.max(0,em)/F.meta*100}%"></i></div>
+    <p>${falta>0?`Llevas ${clp(em)} de ${clp(F.meta)}. Te faltan <strong>${clp(falta)}</strong>.`:`Meta cumplida: ${clp(F.meta)}. Lo que pasa de ahí, <strong>${clp(lib)}</strong>, es ahorro para lo que quieras.`}</p>
+    ${n?`<p class="nota">Si apartas ${clp(ult.monto)} al mes, llegas en ${n>600?"más de 50 años":nomMes(masMes(ult.mes,n))}.</p>`:""}`
+    :`<p class="nota">Anota tus costos directos y la app calculará de cuánto debería ser tu fondo de emergencia.</p>`}
+   <div class="acc"><button class="btn" data-a="fondo-mov" data-s="1">Agregar plata</button><button class="btn sec" data-a="fondo-mov" data-s="-1">Sacar plata</button></div></section>
+   <section><h2>Tu meta</h2><label>Meses de gastos que quieres tener cubiertos<select id="metaM">${[1,2,3,4,5,6,9,12].map(n=>`<option${n===D.metaMeses?" selected":""} value="${n}">${plural(n,"mes","meses")}</option>`).join("")}</select></label>
+   <p class="nota" style="margin-top:10px">Cada mes cuesta ${clp(F.mensual)}: ${clp(F.dir)} de costos directos en promedio más ${clp(F.cuotas)} de cuotas. Lo habitual es cubrir entre 3 y 6 meses.</p></section>
+   <section><h2>Movimientos</h2>${D.fondo.length?`<ul class="lista">${[...D.fondo].sort((a,b)=>a.fecha<b.fecha?1:-1).map(f=>`<li><span class="cuerpo">${esc(f.nota||(f.mes?"Ahorro de "+nomMes(f.mes):f.monto<0?"Retiro":"Aporte"))}<br><span class="nota">${f.fecha.split("-").reverse().join("-")}</span></span><span class="num">${clp(f.monto)}</span><button class="btn pel" data-a="fondo-del" data-id="${esc(f.id)}">Borrar</button></li>`).join("")}</ul>`:`<p class="nota">Lo que apartes al final de cada mes aparecerá aquí.</p>`}</section>`;
+}
+function vAjustes(){
+  return`<section><h2>Respaldo</h2><p class="nota">Tus datos viven solo en este navegador; no se suben a GitHub. Si borras los datos del navegador o cambias de teléfono, los recuperas con este archivo. Descárgalo una vez al mes.</p>
+   <div class="acc"><button class="btn" data-a="exp">Descargar respaldo</button><button class="btn sec" data-a="imp">Cargar respaldo</button><button class="btn sec" data-a="csv">Gastos a Excel (CSV)</button></div></section>
+   <section><div class="fila"><h2>Categorías</h2></div><ul class="lista">${D.categorias.map(c=>`<li><button class="toca" data-a="cat-ed" data-id="${esc(c.id)}"><span class="pto c-${c.tipo==="directo"?"directo":"indirecto"}"></span><span class="cuerpo">${esc(c.nombre)}</span><span class="nota">${c.tipo==="directo"?"Directo":"Indirecto"}</span></button></li>`).join("")}</ul><div class="acc"><button class="btn sec" data-a="cat-nueva">Agregar categoría</button></div></section>
+   <section><h2>Empezar de cero</h2><p class="nota">Borra sueldo, gastos, deudas y ahorro de este dispositivo.</p><div class="acc"><button class="btn pel" data-a="borrar-todo">Borrar todos mis datos</button></div></section>`;
+}
+
+/* ============ Diálogos ============ */
+let alEnviar=null;
+function abrir(titulo,cuerpo,boton,fn,borrar){
+  $("#dlg").innerHTML=`<form novalidate><h2>${titulo}</h2>${cuerpo}<p class="err" role="alert"></p><div class="acc"><button class="btn">${boton}</button><button type="button" class="btn sec" data-a="cerrar">Cancelar</button>${borrar?`<button type="button" class="btn pel" data-a="${borrar[0]}" data-id="${esc(borrar[1])}">${borrar[2]||"Borrar"}</button>`:""}</div></form>`;
+  alEnviar=fn;$("#dlg").showModal();
+  const p=$("#dlg input:not([type=radio])");if(p)p.focus();
+}
+const cerrar=()=>$("#dlg").close();
+$("#dlg").addEventListener("submit",e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const er=alEnviar(f);if(er)$("#dlg .err").textContent=er;else{cerrar();guardar()}});
+const plata=(n,t,v,x="")=>`<label>${t}<input class="plata" name="${n}" inputmode="numeric" autocomplete="off" data-plata placeholder="$0" value="${v?clp(v):""}">${x}</label>`;
+const radios=(n,v,ops)=>`<div class="op" role="radiogroup">${ops.map(([k,t])=>`<label><input type="radio" name="${n}" value="${k}"${k===v?" checked":""}><span>${t}</span></label>`).join("")}</div>`;
+const TIPOS=[["directo","Directo"],["indirecto","Indirecto"]];
+let tmo;
+function avisar(t,des){const a=$("#aviso");a.innerHTML=`<span>${esc(t)}</span>${des?"<button>Deshacer</button>":""}`;a.hidden=false;if(des)a.querySelector("button").onclick=()=>{a.hidden=true;D=des;guardar()};clearTimeout(tmo);tmo=setTimeout(()=>a.hidden=true,6000)}
+const copia=()=>JSON.parse(JSON.stringify(D));
+
+function dSueldo(){
+  const s=ingresoDe(M);
+  abrir("Ingresos de "+nomMes(M),plata("sueldo","Sueldo líquido",s.sueldo,`<span class="nota">Se repite en los meses siguientes hasta que lo cambies.</span>`)+plata("otros","Otros ingresos de este mes",s.otros,`<span class="nota">Bonos, aguinaldo, pitutos.</span>`),"Guardar ingresos",f=>{
+    if(!aNum(f.sueldo)&&!aNum(f.otros))return"Escribe un monto mayor que cero.";
+    D.sueldos[M]={sueldo:aNum(f.sueldo),otros:aNum(f.otros)}});
+}
+function dGasto(g){
+  const nuevo=!g;g=g||{monto:0,desc:"",cat:D.categorias[0].id,tipo:D.categorias[0].tipo,fecha:M===mesHoy()?hoy():M+"-01",fijo:false};
+  const huerfana=!cat(g.cat).id;
+  abrir(nuevo?"Anotar gasto":"Editar gasto",plata("monto","Monto",g.monto)
+   +`<label>¿En qué?<input name="desc" maxlength="80" autocomplete="off" value="${esc(g.desc)}" placeholder="Arriendo, cosas de aseo, salida con amigos"></label>
+   <label>Categoría<select name="cat" id="gcat">${huerfana?`<option value="" selected>Sin categoría</option>`:""}${D.categorias.map(c=>`<option value="${esc(c.id)}"${c.id===g.cat?" selected":""}>${esc(c.nombre)}</option>`).join("")}</select></label>
+   <div class="campo">Tipo de costo${radios("tipo",g.tipo,TIPOS)}</div>
+   <label>Fecha<input type="date" name="fecha" value="${g.fecha}"></label>
+   <label class="chk"><input type="checkbox" name="fijo"${g.fijo?" checked":""}>Lo pago todos los meses</label>`,nuevo?"Anotar gasto":"Guardar cambios",f=>{
+    if(!aNum(f.monto))return"Escribe cuánto gastaste.";
+    if(!DIARE.test(f.fecha))return"Elige la fecha del gasto.";
+    Object.assign(g,{monto:aNum(f.monto),desc:f.desc.trim(),cat:f.cat,tipo:f.tipo,fecha:f.fecha,fijo:!!f.fijo});
+    if(g.fijo&&!g.serie)g.serie=uid();
+    if(nuevo){g.id=uid();D.gastos.push(g)}
+    M=g.fecha.slice(0,7);avisar(nuevo?"Gasto anotado":"Cambios guardados")},!nuevo&&["gasto-del",g.id]);
+}
+function dDeuda(d){
+  const nuevo=!d,s=d?Math.round(saldoDe(d)):0;
+  const comun=`<label>¿A quién o qué le debes?<input name="nombre" maxlength="60" autocomplete="off" value="${esc(d?.nombre)}" placeholder="Crédito de consumo, tarjeta, préstamo familiar"></label>`;
+  const cu=plata("cuota","Cuota mensual",d?.cuota);
+  const sal=`<div id="m-saldo"${nuevo?" hidden":""}>${plata("saldo","Saldo que debes hoy",s)}<label>Interés mensual (%)<input name="tasa" inputmode="decimal" autocomplete="off" value="${d&&d.tasa?String(d.tasa).replace(".",","):""}" placeholder="0"><span class="nota">Aparece en tu contrato o estado de cuenta. Déjalo vacío si no cobra interés.</span></label></div>`;
+  abrir(nuevo?"Agregar deuda":"Editar deuda",comun+(nuevo?`<div class="campo">¿Qué sabes de la deuda?${radios("modo","cuotas",[["cuotas","Cuántas cuotas quedan"],["saldo","Saldo e interés"]])}</div>`:"")+cu
+   +(nuevo?`<div id="m-cuotas"><label>Cuotas que faltan por pagar<input name="n" inputmode="numeric" autocomplete="off" placeholder="18"><span class="nota">El interés ya viene incluido en cada cuota.</span></label></div>`:"")+sal
+   +(nuevo?`<label class="chk"><input type="checkbox" name="ya">Ya pagué la cuota de este mes</label>`:""),nuevo?"Agregar deuda":"Guardar cambios",f=>{
+    const cuota=aNum(f.cuota),porCuotas=f.modo==="cuotas",tt=(f.tasa||"").trim().replace("%","").replace(",","."),tasa=porCuotas||!tt?0:Number(tt),saldo=porCuotas?cuota*aNum(f.n):aNum(f.saldo);
+    if(!f.nombre.trim())return"Ponle un nombre a la deuda.";
+    if(!cuota)return"Escribe cuánto pagas al mes.";
+    if(porCuotas&&!aNum(f.n))return"Escribe cuántas cuotas faltan.";
+    if(!(tasa>=0&&tasa<=20))return"El interés mensual debe ser un número entre 0 y 20. Si tienes la tasa anual, divídela por 12.";
+    if(nuevo){
+      if(!saldo)return"Escribe cuánto debes hoy.";
+      D.deudas.push({id:uid(),nombre:f.nombre.trim(),saldo,tasa,cuota,desde:mesHoy(),pagos:f.ya?[{id:uid(),fecha:hoy(),monto:cuota,previo:true}]:[]});
+    }else{
+      /* Si cambia saldo o tasa, se parte de nuevo desde hoy y los pagos anteriores quedan como historial */
+      if(saldo!==s||tasa!==d.tasa){d.saldo=saldo===s?saldoDe(d):saldo;d.desde=mesHoy();d.pagos.forEach(p=>p.previo=true)}
+      Object.assign(d,{nombre:f.nombre.trim(),cuota,tasa});
+    }},!nuevo&&["deuda-del",d.id]);
+}
+function dPagar(d){
+  const s=saldoDe(d);
+  abrir("Pago de "+esc(d.nombre),plata("monto","Monto pagado",Math.ceil(Math.min(d.cuota,s)),`<span class="nota">Hoy debes ${clp(s)}.</span>`)+`<label>Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}"></label>`
+   +(d.pagos.length?`<div class="campo">Pagos anteriores<ul class="lista">${[...d.pagos].sort((a,b)=>a.fecha<b.fecha?1:-1).slice(0,12).map(p=>`<li><span class="cuerpo">${p.fecha.split("-").reverse().join("-")}</span><span class="num">${clp(p.monto)}</span>${p.previo?"":`<button type="button" class="btn pel" data-a="pago-del" data-id="${esc(d.id)}" data-p="${esc(p.id)}">Borrar</button>`}</li>`).join("")}</ul></div>`:""),"Registrar pago",f=>{
+    const m=aNum(f.monto);
+    if(!m)return"Escribe cuánto pagaste.";
+    if(!DIARE.test(f.fecha)||f.fecha>hoy())return"Elige una fecha de hoy o anterior.";
+    if(f.fecha.slice(0,7)<d.desde)return"Esta deuda se anotó en "+nomMes(d.desde)+"; el saldo ya considera los pagos anteriores.";
+    if(m>Math.ceil(s))return"El pago supera lo que debes ("+clp(s)+").";
+    d.pagos.push({id:uid(),fecha:f.fecha,monto:m});avisar(saldoDe(d)?"Pago registrado":"Deuda pagada por completo")});
+}
+function dCat(c){
+  const nuevo=!c;c=c||{nombre:"",tipo:"directo"};
+  abrir(nuevo?"Agregar categoría":"Editar categoría",`<label>Nombre<input name="nombre" maxlength="40" autocomplete="off" value="${esc(c.nombre)}"></label><div class="campo">Tipo de costo habitual${radios("tipo",c.tipo,TIPOS)}<span class="nota">Puedes cambiarlo en cada gasto.</span></div>`,nuevo?"Agregar categoría":"Guardar cambios",f=>{
+    const n=f.nombre.trim();if(!n)return"Escribe un nombre.";
+    if(D.categorias.some(x=>x!==c&&x.nombre.toLowerCase()===n.toLowerCase()))return"Ya tienes una categoría con ese nombre.";
+    Object.assign(c,{nombre:n,tipo:f.tipo});if(nuevo){c.id=uid();D.categorias.push(c)}},!nuevo&&D.categorias.length>1&&["cat-del",c.id]);
+}
+function bajar(nombre,txt,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nombre;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function textoCSV(){
+  /* El apóstrofo evita que Excel ejecute como fórmula un texto que parte con = + - @ */
+  const c=s=>'"'+String(s).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"';
+  return"\uFEFF"+[["Fecha","Descripción","Categoría","Tipo","Fijo","Monto"].join(";"),...[...D.gastos].sort((a,b)=>a.fecha<b.fecha?-1:1).map(g=>[g.fecha.split("-").reverse().join("-"),c(g.desc),c(cat(g.cat).nombre),may(g.tipo),g.fijo?"Sí":"No",g.monto].join(";"))].join("\r\n");
+}
+function anotarFijo(g){const[a,b]=M.split("-").map(Number),dia=Math.min(+g.fecha.slice(8),new Date(a,b,0).getDate());D.gastos.push({...g,id:uid(),fecha:M+"-"+p2(dia)})}
+
+/* ============ Acciones ============ */
+const deuda=id=>D.deudas.find(d=>d.id===id),gasto=id=>D.gastos.find(g=>g.id===id);
+const borra=(k,id,t)=>{const c=copia();D[k]=D[k].filter(x=>x.id!==id);if($("#dlg").open)cerrar();guardar();avisar(t,c)};
+const A={
+  ir:b=>{vista=b.dataset.v;if(vista==="gastos")filtro="";pintar();scrollTo(0,0)},
+  "mes-ant":()=>{M=masMes(M,-1);pintar()},"mes-sig":()=>{M=masMes(M,1);pintar()},
+  sueldo:dSueldo,"gasto-nuevo":()=>dGasto(),"gasto-ed":b=>dGasto(gasto(b.dataset.id)),
+  "gasto-del":b=>borra("gastos",b.dataset.id,"Gasto borrado"),
+  "ver-cat":b=>{filtro="c:"+b.dataset.id;vista="gastos";pintar();scrollTo(0,0)},
+  "fijo-si":b=>{anotarFijo(gasto(b.dataset.id));guardar()},
+  "fijo-no":b=>{const c=copia();gasto(b.dataset.id).fijo=false;guardar();avisar("Ya no se repetirá",c)},
+  "fijos-todos":()=>{const c=copia();fijosPendientes(M).forEach(anotarFijo);guardar();avisar("Gastos fijos anotados",c)},
+  "ahorro-ok":()=>{const r=resumen(M),v=+$("#pct").value,m=Math.round(r.restante*v/100);
+    D.fondo=D.fondo.filter(f=>f.mes!==M);D.pct=v;
+    if(m>0)D.fondo.push({id:uid(),mes:M,pct:v,monto:m,fecha:M===mesHoy()?hoy():M+"-01"});
+    guardar();avisar(m?clp(m)+" apartados para ahorro":"Sin ahorro este mes")},
+  "ahorro-quitar":()=>{const c=copia();D.fondo=D.fondo.filter(f=>f.mes!==M);guardar();avisar("Ahorro del mes quitado",c)},
+  "deuda-nueva":()=>dDeuda(),"deuda-ed":b=>dDeuda(deuda(b.dataset.id)),"deuda-del":b=>borra("deudas",b.dataset.id,"Deuda borrada"),
+  pagar:b=>dPagar(deuda(b.dataset.id)),
+  "pago-del":b=>{const c=copia(),d=deuda(b.dataset.id);d.pagos=d.pagos.filter(p=>p.id!==b.dataset.p);cerrar();guardar();avisar("Pago borrado",c)},
+  "fondo-mov":b=>{const sg=+b.dataset.s;abrir(sg>0?"Agregar plata al ahorro":"Sacar plata del ahorro",plata("monto","Monto")+`<label>Nota<input name="nota" maxlength="60" autocomplete="off" placeholder="${sg>0?"Lo que ya tenía ahorrado":"Arreglo del auto"}"></label><p class="nota" style="margin-top:12px">Este movimiento no cambia el sueldo libre del mes.</p>`,sg>0?"Agregar plata":"Sacar plata",f=>{const m=aNum(f.monto);if(!m)return"Escribe un monto.";if(sg<0&&m>saldoFondo())return"Solo tienes "+clp(saldoFondo())+" ahorrados.";D.fondo.push({id:uid(),fecha:hoy(),monto:sg*m,nota:f.nota.trim()})})},
+  "fondo-del":b=>borra("fondo",b.dataset.id,"Movimiento borrado"),
+  "cat-nueva":()=>dCat(),"cat-ed":b=>dCat(D.categorias.find(c=>c.id===b.dataset.id)),"cat-del":b=>borra("categorias",b.dataset.id,"Categoría borrada; sus gastos quedan sin categoría"),
+  exp:()=>bajar("respaldo-finanzas-"+hoy()+".json",JSON.stringify(D,null,1),"application/json"),
+  csv:()=>bajar("gastos-"+hoy()+".csv",textoCSV(),"text/csv"),
+  imp:()=>$("#archivo").click(),
+  "borrar-todo":()=>abrir("¿Borrar todos tus datos?",`<p style="margin-top:8px">Descarga un respaldo antes si crees que los podrías necesitar.</p>`,"Borrar todo",()=>{const c=copia();D=base();extra=0;avisar("Datos borrados",c)}),
+  cerrar
+};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)A[b.dataset.a](b)});
+document.addEventListener("input",e=>{const t=e.target;
+  if("plata"in t.dataset){const n=aNum(t.value.slice(0,18));t.value=n?clp(n):""}
+  if(t.id==="pct"){$("#pv").textContent=t.value+"%";$("#ptxt").innerHTML=txtPct(+t.dataset.r,+t.value)}
+  if(t.id==="extra"){extra=aNum(t.value);graficar()}
+});
+document.addEventListener("change",e=>{const t=e.target;
+  if(t.id==="filtro"){filtro=t.value;pintar()}
+  if(t.id==="metaM"){D.metaMeses=+t.value;guardar()}
+  if(t.id==="gcat"){const r=document.querySelector(`#dlg input[name=tipo][value=${cat(t.value).tipo}]`);if(r)r.checked=true}
+  if(t.name==="modo"){$("#m-saldo").hidden=t.value!=="saldo";$("#m-cuotas").hidden=t.value==="saldo"}
+  if(t.id==="archivo"&&t.files[0]){const f=t.files[0];f.text().then(x=>{let v=null;try{v=validar(JSON.parse(x))}catch{}
+    t.value="";if(!v)return avisar("Ese archivo no es un respaldo de esta app");
+    abrir("¿Reemplazar tus datos por el respaldo?",`<p style="margin-top:8px">El archivo trae ${plural(v.gastos.length,"gasto","gastos")} y ${plural(v.deudas.length,"deuda","deudas")}. Lo que hay ahora en este dispositivo se reemplaza.</p>`,"Cargar respaldo",()=>{const c=copia();D=v;avisar("Respaldo cargado",c)})})}
+});
+let an;addEventListener("resize",()=>{clearTimeout(an);an=setTimeout(()=>{if(vista==="deudas")graficar()},150)});
+pintar();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
