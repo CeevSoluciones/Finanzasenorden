@@ -11,6 +11,7 @@ App personal para registrar gastos, controlar deudas y armar un fondo de emergen
 - **Comparar meses:** últimos 6 meses y qué categorías subieron o bajaron.
 - **Deudas:** saldo, fecha de término de cada deuda, intereses por pagar y simulación de pagar más cada mes.
 - **Ahorro:** avance hacia un fondo de emergencia calculado con tus costos directos y cuotas.
+- **Simulador (en Ahorro):** cuánto tendrías ahorrando un monto al mes, metas con fecha y comparación entre ahorrar, adelantar deudas o juntar para una meta. No cambia los datos.
 - **Ajustes:** categorías, respaldo y exportación a Excel (CSV).
 
 ## Publicar en GitHub Pages

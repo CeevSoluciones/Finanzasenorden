@@ -1,5 +1,5 @@
 // Permite abrir la app sin internet. Con conexión siempre usa la versión más nueva.
-const CACHE="mis-finanzas-v5";
+const CACHE="mis-finanzas-v6";
 const ARCHIVOS=["./","index.html","nube.js","manifest.webmanifest","fuente.woff2","icono-192.png","icono-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARCHIVOS)).then(()=>self.skipWaiting())));
 // Solo borra cachés propias: las otras apps del mismo github.io comparten el almacenamiento.
