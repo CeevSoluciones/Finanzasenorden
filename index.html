@@ -47,6 +47,7 @@ main{max-width:720px;margin:0 auto;padding:16px 16px 180px}
 section{background:var(--hoja);padding:20px;border-radius:6px;margin-bottom:12px}
 section>.nota{margin-top:4px}
 .fila{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.inv{border-left:6px solid var(--indirecto)}
 .grande{font-size:clamp(2.1rem,9vw,3rem);line-height:1.1;font-weight:700;letter-spacing:-.035em;margin:2px 0 16px}
 /* La barra del sueldo */
 .barra{display:flex;gap:2px;height:36px}
@@ -177,10 +178,10 @@ function validar(o){
   if(o.utm&&!(n(o.utm.valor)&&o.utm.valor>0&&MESRE.test(o.utm.mes)))return null;
   return Object.assign(base(),o);
 }
+const hayDatos=o=>!!(o.gastos.length||o.deudas.length||o.fondo.length||Object.keys(o.sueldos).length);
 /* Lo que quedó de la versión anterior en este navegador, si hay algo */
 function datosLocales(){
-  try{const v=validar(JSON.parse(localStorage.getItem(CLAVE)));
-    return v&&(v.gastos.length||v.deudas.length||v.fondo.length||Object.keys(v.sueldos).length)?v:null}catch{return null}
+  try{const v=validar(JSON.parse(localStorage.getItem(CLAVE)));return v&&hayDatos(v)?v:null}catch{return null}
 }
 const olvidarLocales=()=>{try{localStorage.removeItem(CLAVE)}catch{}};
 let D=base();
@@ -209,8 +210,12 @@ function armar(docs){
   if(cats.length)o.categorias=cats.sort((a,b)=>a.orden-b.orden).map(({orden,...c})=>c);
   return validar(o);
 }
+/* estado: cargando, invitado (sin cuenta, todo queda solo en memoria), listo, reglas o error.
+   prueba: lo anotado sin cuenta, o sin poder guardar, mientras se pasa a la cuenta. */
+let prueba=null,saliendo=false;
 let estado="cargando",cuenta=null,nube={},espera=null,pendiente=false,falla="",lento=false,enCurso=Promise.resolve();
 function guardar(){
+  if(estado!=="listo"){pintar();return Promise.resolve()}
   const n=aplanar(D),c={};
   for(const k in n)if(n[k]!==nube[k])c[k]=JSON.parse(n[k]);
   for(const k in nube)if(!(k in n))c[k]=null;
@@ -221,6 +226,7 @@ function guardar(){
   return enCurso;
 }
 function fallar(c){
+  if(estado==="listo"&&pendiente)prueba=copia();
   if(c==="permission-denied")estado="reglas";
   else{estado="error";falla=c||"desconocido"}
   if($("#dlg").open)cerrar();
@@ -231,9 +237,9 @@ function recibir(docs,meta){
   const vacio=!Object.keys(m).length;
   if(vacio&&!meta.delServidor&&estado!=="listo")return; // caché vacía: aún no sabemos qué hay en la cuenta
   const cambioP=pendiente!==meta.pendiente;pendiente=meta.pendiente;
-  if($("#dlg").open){espera=m;return} // no cambiar los datos bajo un formulario abierto
+  if($("#dlg").open){espera={m,meta};return} // no cambiar los datos bajo un formulario abierto
   aplicar(m,cambioP);
-  if(meta.delServidor)ofrecerLocales(vacio);
+  if(meta.delServidor)pasarPrueba(vacio);
 }
 function aplicar(m,repintar){
   const igual=estado==="listo"&&Object.keys(m).length===Object.keys(nube).length&&Object.keys(m).every(k=>m[k]===nube[k]);
@@ -243,14 +249,19 @@ function aplicar(m,repintar){
   if(estado==="listo"&&$("#aviso button"))$("#aviso").hidden=true; // deshacer revertiría lo que llegó de otro equipo
   D=v;nube=m;estado="listo";pintar();setTimeout(buscarUTM);
 }
-$("#dlg").addEventListener("close",()=>{if(espera){const m=espera;espera=null;aplicar(m)}});
-let ofrecido=false;
-function ofrecerLocales(vacio){
-  if(ofrecido||estado!=="listo")return;ofrecido=true;
-  const L=datosLocales();if(!L)return;
-  const subir=()=>guardar().then(()=>{olvidarLocales();avisar("Tus datos anteriores ya están en tu cuenta")}).catch(()=>{});
-  if(vacio){D=L;subir();return}
-  abrir("Hay datos de antes en este navegador",`<p style="margin-top:8px">Son ${plural(L.gastos.length,"gasto","gastos")} y ${plural(L.deudas.length,"deuda","deudas")} que no están en tu cuenta. ¿Los agregamos?</p>`,"Agregar a mi cuenta",()=>{mezclar(L);setTimeout(subir)},["locales-no","","Descartarlos"]);
+$("#dlg").addEventListener("close",()=>{firme=false;if(espera){const{m,meta}=espera;espera=null;aplicar(m);if(meta.delServidor)pasarPrueba(!Object.keys(m).length)}});
+/* Lleva a la cuenta lo que la persona anotó antes de registrarse o entrar */
+let firme=false;
+$("#dlg").addEventListener("cancel",e=>{if(firme)e.preventDefault()});
+function pasarPrueba(vacio){
+  if(estado!=="listo"||!prueba)return;
+  const L=prueba;
+  const subir=()=>guardar().then(()=>{olvidarLocales();avisar("Lo que anotaste ya está guardado en tu cuenta")}).catch(()=>{});
+  if(vacio){prueba=null;D=L;subir();return}
+  const nuevos=k=>L[k].filter(x=>!D[k].some(y=>y.id===x.id)).length,g=nuevos("gastos"),d=nuevos("deudas");
+  if(!g&&!d&&!nuevos("fondo")&&Object.keys(L.sueldos).every(k=>D.sueldos[k])){prueba=null;olvidarLocales();return}
+  abrir("¿Agregamos lo que anotaste antes de entrar?",`<p style="margin-top:8px">Son ${plural(g,"gasto","gastos")} y ${plural(d,"deuda","deudas")}. Tu cuenta ya tiene datos; esto se suma sin reemplazarlos.</p>`,"Agregar a mi cuenta",()=>{prueba=null;mezclar(L);setTimeout(subir)},["prueba-no","","No agregar"]);
+  firme=true;$("#dlg [data-a=cerrar]").remove();
 }
 /* Suma lo local sin reemplazar lo que ya está en la cuenta */
 function mezclar(L){
@@ -262,13 +273,12 @@ function mezclar(L){
   D.fondo.push(...faltan(D.fondo,L.fondo).filter(f=>!f.mes||!D.fondo.some(x=>x.mes===f.mes)));
   D.sueldos={...L.sueldos,...D.sueldos};
 }
-const REGLAS=u=>`rules_version = '2';
+const REGLAS=`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /finanzas/{uid}/{document=**} {
+    match /finanzas/{uid}/datos/{dato} {
       allow read, write: if request.auth != null
-                         && request.auth.uid == '${u}'
-                         && uid == '${u}';
+                         && request.auth.uid == uid;
     }
   }
 }`;
@@ -383,17 +393,19 @@ function fijosPendientes(m){
 /* ============ Vistas ============ */
 let vista="mes",M=mesHoy(),filtro="",extra=0;
 const NAV=[["mes","Mes"],["gastos","Gastos"],["deudas","Deudas"],["fondo","Ahorro"],["ajustes","Ajustes"]];
+const PRIVACIDAD="Otros usuarios no pueden ver tus datos. Quien administra la app sí tiene acceso técnico a la base de datos, aunque no a tu contraseña. Puedes eliminar tu cuenta y tus datos cuando quieras.";
 const salirBtn=`<button class="btn sec" data-a="salir">Salir de la cuenta</button>`;
 function vAcceso(){
-  if(estado==="fuera")return`<section><h2>Entra para ver tus finanzas</h2><p class="nota">Tus datos quedan en tu cuenta y los ves igual en el celular y el computador.</p>${falla?`<p class="alerta" role="alert" style="margin-top:12px">${esc(falla)}</p>`:""}<div class="acc"><button class="btn" data-a="entrar">Entrar con Google</button></div></section>${datosLocales()?`<section><h2>Hay datos guardados en este navegador</h2><p class="nota">Se suben a tu cuenta cuando entres. Por seguridad, descarga antes una copia.</p><div class="acc"><button class="btn sec" data-a="exp-local">Descargar copia</button></div></section>`:""}`;
-  if(estado==="reglas")return`<section><h2>Falta dar permiso a tu cuenta</h2><p>Entraste como <strong>${esc(cuenta?.correo)}</strong>, pero Firestore todavía no autoriza a esta cuenta.</p>
-    <p style="margin-top:12px">En Firebase, abre <strong>Firestore &gt; Reglas</strong>, borra lo que hay, pega esto y presiona <strong>Publicar</strong>. Ya trae tu identificador.</p>
-    <pre tabindex="0">${esc(REGLAS(cuenta?.uid))}</pre><div class="acc"><button class="btn" data-a="copiar-reglas">Copiar reglas</button><button class="btn sec" data-a="recargar">Ya las publiqué</button>${salirBtn}</div><p class="nota" style="margin-top:12px">Los cambios pueden tardar un minuto en aplicarse.</p></section>`;
-  if(estado==="error")return`<section role="alert"><h2>No se pudo conectar con tus datos</h2><p>${falla==="sin-nube"?"Falta el archivo nube.js. Súbelo al repositorio junto con los demás.":falla==="datos-invalidos"?"Hay un dato en tu cuenta que la app no reconoce. No se ha borrado nada.":falla==="not-found"||falla==="failed-precondition"?"Revisa que la base de datos de Firestore esté creada en tu proyecto.":"Revisa tu conexión e inténtalo de nuevo."}</p><p class="nota">Código: ${esc(falla)}</p><div class="acc"><button class="btn" data-a="recargar">Reintentar</button>${cuenta?salirBtn:""}</div></section>`;
-  return`<section><p>Cargando tus datos…</p>${lento?`<p class="nota" style="margin-top:8px">Está tardando. Revisa tu conexión y que la base de datos de Firestore esté creada.</p><div class="acc"><button class="btn sec" data-a="recargar">Reintentar</button>${cuenta?salirBtn:""}</div>`:""}</section>`;
+  if(estado==="reglas")return`<section role="alert"><h2>Tu cuenta aún no puede guardar datos</h2><p>Entraste como <strong>${esc(cuenta?.correo)}</strong>, pero falta un paso de configuración de la app. ${prueba?"Lo que anotaste sigue aquí mientras no cierres esta página.":""}</p>
+    <div class="acc"><button class="btn" data-a="reintentar">Reintentar</button>${salirBtn}</div>
+    <details style="margin-top:12px"><summary>Administro esta app</summary><p>En Firebase, abre <strong>Firestore &gt; Reglas</strong>, borra lo que hay, pega esto y presiona <strong>Publicar</strong>. Puede tardar un minuto en aplicarse.</p><pre tabindex="0">${esc(REGLAS)}</pre><div class="acc"><button class="btn sec" data-a="copiar-reglas">Copiar reglas</button></div></details></section>`;
+  if(estado==="error")return`<section role="alert"><h2>No se pudo conectar con tus datos</h2><p>${falla==="sin-nube"?"Falta el archivo nube.js. Súbelo al repositorio junto con los demás.":falla==="datos-invalidos"?"Hay un dato en tu cuenta que la app no reconoce. No se ha borrado nada.":falla==="not-found"||falla==="failed-precondition"?"Falta crear la base de datos de Firestore en Firebase.":"Revisa tu conexión e inténtalo de nuevo."}</p><p class="nota">Código: ${esc(falla)}</p><div class="acc"><button class="btn" data-a="reintentar">Reintentar</button>${cuenta?salirBtn:""}</div></section>`;
+  return`<section><p>Cargando tus datos…</p>${lento?`<p class="nota" style="margin-top:8px">Está tardando. Revisa tu conexión a internet.</p><div class="acc"><button class="btn sec" data-a="reintentar">Reintentar</button>${cuenta?salirBtn:""}</div>`:""}</section>`;
 }
+const cuentaBtns=`<div class="acc"><button class="btn" data-a="registrar">Crear cuenta</button><button class="btn sec" data-a="entrar">Ya tengo cuenta</button></div>`;
+const vInvitado=()=>`<section class="inv">${hayDatos(D)?`<p><strong>Lo que anotaste no está guardado.</strong> Si cierras o recargas la página, se pierde. Crea tu cuenta y lo conservas todo.</p>`:`<p><strong>Estás probando la app.</strong> Úsala libremente; para guardar tus datos necesitas una cuenta.</p>`}${cuentaBtns}</section>`;
 function pintar(){
-  const ok=estado==="listo";$(".pie").hidden=!ok;
+  const inv=estado==="invitado",ok=estado==="listo"||inv;$(".pie").hidden=!ok;
   if(!ok){$("#mes").innerHTML=`<h1 style="text-align:left;line-height:44px">Mis finanzas</h1>`;$(".anotar").hidden=true;$("#vista").innerHTML=vAcceso();return}
   const conMes=vista==="mes"||vista==="gastos";
   $("#mes").innerHTML=conMes
@@ -401,7 +413,7 @@ function pintar(){
     :`<h1 style="text-align:left;line-height:44px">${{deudas:"Deudas",fondo:"Ahorro",ajustes:"Ajustes"}[vista]}</h1>`;
   $("#nav").innerHTML=NAV.map(([k,t])=>`<button data-a="ir" data-v="${k}"${k===vista?' aria-current="page"':""}>${t}</button>`).join("");
   $(".anotar").hidden=!conMes;
-  $("#vista").innerHTML={mes:vMes,gastos:vGastos,deudas:vDeudas,fondo:vFondo,ajustes:vAjustes}[vista]();
+  $("#vista").innerHTML=(inv?vInvitado():"")+{mes:vMes,gastos:vGastos,deudas:vDeudas,fondo:vFondo,ajustes:vAjustes}[vista]();
   if(vista==="deudas")graficar();
 }
 const pc=(a,b)=>b>0?Math.round(a/b*100)+"%":"";
@@ -532,12 +544,14 @@ function vFondo(){
    <section><h2>Movimientos</h2>${D.fondo.length?`<ul class="lista">${[...D.fondo].sort((a,b)=>a.fecha<b.fecha?1:-1).map(f=>`<li><span class="cuerpo">${esc(f.nota||(f.mes?"Ahorro de "+nomMes(f.mes):f.monto<0?"Retiro":"Aporte"))}<br><span class="nota">${f.fecha.split("-").reverse().join("-")}</span></span><span class="num">${clp(f.monto)}</span><button class="btn pel" data-a="fondo-del" data-id="${esc(f.id)}">Borrar</button></li>`).join("")}</ul>`:`<p class="nota">Lo que apartes al final de cada mes aparecerá aquí.</p>`}</section>`;
 }
 function vAjustes(){
-  return`<section><h2>Tu cuenta</h2><p>${esc(cuenta?.correo)}</p><p class="nota">${pendiente?"Hay cambios por subir. Se suben solos cuando haya internet.":"Todo está guardado en tu cuenta."}</p><div class="acc">${salirBtn}</div></section>
-   <section><h2>Respaldo</h2><p class="nota">Tus datos ya están en tu cuenta. Descarga igual una copia de vez en cuando, por si borras algo sin querer. No la subas a GitHub.</p>
+  const inv=estado==="invitado";
+  return`${inv?"":`<section><h2>Tu cuenta</h2><p>${esc(cuenta?.correo)}</p><p class="nota">${pendiente?"Hay cambios por subir. Se suben solos cuando haya internet.":"Todo está guardado en tu cuenta."}</p><div class="acc">${salirBtn}<button class="btn sec" data-a="cambiar-clave">Cambiar contraseña</button></div></section>`}
+   <section><h2>Respaldo</h2><p class="nota">${inv?"Puedes descargar una copia de lo que anotaste, o cargar una que ya tengas.":"Tus datos ya están en tu cuenta. Descarga igual una copia de vez en cuando, por si borras algo sin querer."} El archivo contiene tus montos: guárdalo en un lugar privado.</p>
    <div class="acc"><button class="btn" data-a="exp">Descargar respaldo</button><button class="btn sec" data-a="imp">Cargar respaldo</button><button class="btn sec" data-a="csv">Gastos a Excel (CSV)</button></div></section>
    <section><div class="fila"><h2>Categorías</h2></div><ul class="lista">${D.categorias.map(c=>`<li><button class="toca" data-a="cat-ed" data-id="${esc(c.id)}"><span class="pto c-${c.tipo==="directo"?"directo":"indirecto"}"></span><span class="cuerpo">${esc(c.nombre)}</span><span class="nota">${c.tipo==="directo"?"Directo":"Indirecto"}</span></button></li>`).join("")}</ul><div class="acc"><button class="btn sec" data-a="cat-nueva">Agregar categoría</button></div></section>
    ${D.deudas.some(d=>d.unidad==="UTM")?`<section><h2>Valor de la UTM</h2><p>${clp(D.utm.valor)} <span class="nota">(${nomMes(D.utm.mes)})</span></p><p class="nota">Se busca sola una vez al mes. Si queda atrasada, cópiala desde sii.cl.</p><div class="acc"><button class="btn sec" data-a="utm">Cambiar valor</button></div></section>`:""}
-   <section><h2>Empezar de cero</h2><p class="nota">Borra sueldo, gastos, deudas y ahorro de tu cuenta, en todos tus equipos.</p><div class="acc"><button class="btn pel" data-a="borrar-todo">Borrar todos mis datos</button></div></section>`;
+   <section><h2>Empezar de cero</h2><p class="nota">Borra sueldo, gastos, deudas y ahorro${inv?"":" de tu cuenta, en todos tus equipos"}.</p><div class="acc"><button class="btn pel" data-a="borrar-todo">Borrar todos mis datos</button>${inv?"":`<button class="btn pel" data-a="eliminar">Eliminar mi cuenta</button>`}</div></section>
+   <section><h2>Privacidad</h2><p class="nota">${PRIVACIDAD}</p></section>`;
 }
 
 /* ============ Diálogos ============ */
@@ -548,7 +562,16 @@ function abrir(titulo,cuerpo,boton,fn,borrar){
   const p=$("#dlg input:not([type=radio])");if(p)p.focus();
 }
 const cerrar=()=>$("#dlg").close();
-$("#dlg").addEventListener("submit",e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const er=alEnviar(f);if(er)$("#dlg .err").textContent=er;else{cerrar();guardar()}});
+$("#dlg").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const form=e.target,b=form.querySelector(":scope > .acc .btn"),er=form.querySelector(".err");
+  if(b.disabled)return;
+  let x=alEnviar(Object.fromEntries(new FormData(form)));
+  if(x instanceof Promise){b.disabled=true;er.textContent="";try{x=await x}finally{b.disabled=false}
+    if(!form.isConnected||!$("#dlg").open)return;
+    if(x)er.textContent=x;else cerrar();return}
+  if(x)er.textContent=x;else{cerrar();guardar()}
+});
 const plata=(n,t,v,x="")=>`<label>${t}<input class="plata" name="${n}" inputmode="numeric" autocomplete="off" data-plata placeholder="$0" value="${v?clp(v):""}">${x}</label>`;
 const radios=(n,v,ops)=>`<div class="op" role="radiogroup">${ops.map(([k,t])=>`<label><input type="radio" name="${n}" value="${k}"${k===v?" checked":""}><span>${t}</span></label>`).join("")}</div>`;
 const TIPOS=[["directo","Directo"],["indirecto","Indirecto"]];
@@ -711,20 +734,44 @@ function anotarFijo(g){const[a,b]=M.split("-").map(Number),dia=Math.min(+g.fecha
 /* ============ Acciones ============ */
 const deuda=id=>D.deudas.find(d=>d.id===id),gasto=id=>D.gastos.find(g=>g.id===id);
 const borra=(k,id,t)=>{const c=copia();D[k]=D[k].filter(x=>x.id!==id);if($("#dlg").open)cerrar();guardar();avisar(t,c)};
-const ENTRAR={"auth/unauthorized-domain":"Falta autorizar esta dirección. En Firebase, ve a Authentication > Configuración > Dominios autorizados y agrega: "+location.hostname,
-  "auth/operation-not-allowed":"Falta activar Google en Firebase, en Authentication > Método de acceso.","auth/configuration-not-found":"Falta activar Authentication en Firebase y habilitar Google como método de acceso.",
-  "auth/popup-blocked":"El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo.","auth/network-request-failed":"No hay conexión. Revisa tu internet e inténtalo de nuevo.",
-  "auth/operation-not-supported-in-this-environment":"Abre la app desde su link de GitHub Pages, no desde el archivo."};
+const ERRORES={"auth/email-already-in-use":"Ese correo ya tiene una cuenta. Cierra esta ventana y usa «Ya tengo cuenta».","auth/invalid-email":"Revisa el correo: no parece válido.","auth/missing-email":"Escribe tu correo.",
+  "auth/weak-password":"Esa contraseña es muy débil. Usa al menos 8 caracteres.","auth/password-does-not-meet-requirements":"Esa contraseña es muy débil. Prueba con una más larga, con letras y números.",
+  "auth/invalid-credential":"El correo o la contraseña no coinciden.","auth/wrong-password":"El correo o la contraseña no coinciden.","auth/user-not-found":"El correo o la contraseña no coinciden.","auth/user-disabled":"Esta cuenta está desactivada.",
+  "auth/too-many-requests":"Hubo demasiados intentos. Espera unos minutos o recupera tu contraseña.","auth/network-request-failed":"No hay conexión. Revisa tu internet e inténtalo de nuevo.","unavailable":"No hay conexión. Revisa tu internet e inténtalo de nuevo.",
+  "auth/operation-not-allowed":"El registro con correo aún no está activado en Firebase (Authentication > Método de acceso).","auth/configuration-not-found":"Authentication aún no está activado en Firebase."};
+const error=e=>ERRORES[e.code]||"No se pudo completar. Código: "+(e.code||"desconocido");
+const campoCorreo=v=>`<label>Correo<input type="email" name="correo" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" value="${esc(v)}"></label>`;
+const campoClave=(ac,n="")=>`<label>Contraseña<input type="password" name="clave" id="clave" autocomplete="${ac}">${n}</label><label class="chk" style="margin-top:4px"><input type="checkbox" id="verclave">Mostrar contraseña</label>`;
+function dCuenta(nueva,correo=""){
+  abrir(nueva?"Crear cuenta":"Entrar a tu cuenta",campoCorreo(correo)+campoClave(nueva?"new-password":"current-password",nueva?`<span class="nota">Mínimo 8 caracteres. No uses la misma de tu correo o banco.</span>`:"")
+   +(nueva?`<p class="nota" style="margin-top:8px">${PRIVACIDAD}</p>`:`<button type="button" class="btn pel" style="color:inherit;text-decoration:underline;padding-inline:0" data-a="olvide">Olvidé mi contraseña</button>`),nueva?"Crear cuenta":"Entrar",f=>{
+    const c=f.correo.trim();
+    if(!/^\S+@\S+\.\S+$/.test(c))return"Escribe tu correo completo.";
+    if(nueva?f.clave.length<8:!f.clave)return nueva?"La contraseña debe tener al menos 8 caracteres.":"Escribe tu contraseña.";
+    return (nueva?Nube.registrar(c,f.clave):Nube.entrar(c,f.clave)).then(()=>"",error)});
+}
+function dRecuperar(correo){
+  abrir("Recuperar contraseña",campoCorreo(correo)+`<p class="nota" style="margin-top:12px">Te enviaremos un enlace para crear una contraseña nueva.</p>`,"Enviar enlace",f=>{
+    const c=f.correo.trim();if(!c)return"Escribe tu correo.";
+    return Nube.recuperar(c).then(()=>{avisar("Si ese correo tiene cuenta, te llegará el enlace. Revisa también el spam");return""},error)});
+}
+const irse=()=>{saliendo=true;location.reload()};
+/* Sin cuenta, el navegador avisa antes de cerrar la página y perder lo anotado */
+addEventListener("beforeunload",e=>{if(!saliendo&&((estado==="invitado"&&hayDatos(D))||prueba)){e.preventDefault();e.returnValue=""}});
 const A={
   fecha:b=>dFecha(deuda(b.dataset.id)),
   "usar-fecha":b=>{$("#fini").value=b.dataset.m;verFecha()},
   utm:()=>abrir("Valor de la UTM",plata("v","Valor en pesos",D.utm.valor)+`<label>Mes<select name="m">${opMes(mesHoy(),masMes(mesHoy(),-1),3)}</select></label>`,"Guardar valor",f=>{const v=aNum(f.v);if(v<10000||v>1e6)return"Ese valor no parece una UTM. En enero de 2027 era $73.239.";D.utm={valor:v,mes:f.m}}),
-  entrar:()=>{falla="";Nube.entrar().catch(e=>{if(e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request")return;falla=ENTRAR[e.code]||"No se pudo entrar. Código: "+e.code;pintar()})},
-  salir:()=>{if(pendiente&&estado==="listo")return avisar("Hay cambios por subir. Conéctate a internet antes de salir");Nube.salir().finally(()=>location.reload())},
-  recargar:()=>location.reload(),
-  "copiar-reglas":()=>navigator.clipboard.writeText(REGLAS(cuenta.uid)).then(()=>avisar("Reglas copiadas"),()=>avisar("No se pudo copiar. Selecciona el texto y cópialo")),
-  "exp-local":()=>bajar("respaldo-finanzas-"+hoy()+".json",JSON.stringify(datosLocales(),null,1),"application/json"),
-  "locales-no":()=>{olvidarLocales();cerrar()},
+  registrar:()=>dCuenta(true),entrar:()=>dCuenta(false),
+  olvide:()=>{const c=$("#dlg [name=correo]").value;cerrar();dRecuperar(c)},
+  "cambiar-clave":()=>dRecuperar(cuenta.correo),
+  salir:()=>{if(pendiente&&estado==="listo")return avisar("Hay cambios por subir. Conéctate a internet antes de salir");Nube.salir().finally(irse)},
+  eliminar:()=>abrir("¿Eliminar tu cuenta?",`<p style="margin-top:8px">Se borran tu cuenta y todos tus datos. No se puede deshacer. Si quieres conservarlos, descarga antes un respaldo.</p>`+campoClave("current-password"),"Eliminar mi cuenta",f=>{
+    if(!f.clave)return"Escribe tu contraseña para confirmar.";
+    return Nube.eliminar(f.clave).then(()=>{irse();return""},e=>e.code==="auth/invalid-credential"||e.code==="auth/wrong-password"?"La contraseña no coincide.":error(e))}),
+  reintentar:()=>{if(falla==="sin-nube")return location.reload();estado="cargando";falla="";lento=false;pintar();vigilar();Nube.reintentar()},
+  "copiar-reglas":()=>navigator.clipboard.writeText(REGLAS).then(()=>avisar("Reglas copiadas"),()=>avisar("No se pudo copiar. Selecciona el texto y cópialo")),
+  "prueba-no":()=>{prueba=null;olvidarLocales();cerrar()},
   ir:b=>{vista=b.dataset.v;if(vista==="gastos")filtro="";pintar();scrollTo(0,0)},
   "mes-ant":()=>{M=masMes(M,-1);pintar()},"mes-sig":()=>{M=masMes(M,1);pintar()},
   sueldo:dSueldo,"gasto-nuevo":()=>dGasto(),"gasto-ed":b=>dGasto(gasto(b.dataset.id)),
@@ -761,18 +808,27 @@ document.addEventListener("change",e=>{const t=e.target;
   if(t.id==="filtro"){filtro=t.value;pintar()}
   if(t.id==="metaM"){D.metaMeses=+t.value;guardar()}
   if(t.id==="gcat"){const r=document.querySelector(`#dlg input[name=tipo][value=${cat(t.value).tipo}]`);if(r)r.checked=true}
+  if(t.id==="verclave")$("#clave").type=t.checked?"text":"password";
   if(t.id==="dmodo")verModo(t.value);
   if(t.id==="fini")verFecha();
   if($("#pprev")&&t.closest("#dlg"))verPlan();
   if(t.id==="archivo"&&t.files[0]){const f=t.files[0];f.text().then(x=>{let v=null;try{v=validar(JSON.parse(x))}catch{}
     t.value="";if(!v)return avisar("Ese archivo no es un respaldo de esta app");
-    abrir("¿Reemplazar tus datos por el respaldo?",`<p style="margin-top:8px">El archivo trae ${plural(v.gastos.length,"gasto","gastos")} y ${plural(v.deudas.length,"deuda","deudas")}. Lo que hay ahora en tu cuenta se reemplaza en todos tus equipos.</p>`,"Cargar respaldo",()=>{const c=copia();D=v;avisar("Respaldo cargado",c)})})}
+    abrir("¿Reemplazar tus datos por el respaldo?",`<p style="margin-top:8px">El archivo trae ${plural(v.gastos.length,"gasto","gastos")} y ${plural(v.deudas.length,"deuda","deudas")}. ${estado==="listo"?"Lo que hay ahora en tu cuenta se reemplaza en todos tus equipos.":"Lo que hay ahora en la app se reemplaza."}</p>`,"Cargar respaldo",()=>{const c=copia();D=v;avisar("Respaldo cargado",c)})})}
 });
 let an;addEventListener("resize",()=>{clearTimeout(an);an=setTimeout(()=>{if(vista==="deudas")graficar()},150)});
 pintar();
+const vigilar=()=>setTimeout(()=>{if(estado==="cargando"){lento=true;pintar()}},12000);
 if(window.Nube){
   Nube.iniciar({
-    usuario:u=>{cuenta=u;falla="";estado=u?"cargando":"fuera";nube={};pintar();if(u)setTimeout(()=>{if(estado==="cargando"){lento=true;pintar()}},12000)},
+    usuario:u=>{
+      if(saliendo)return;
+      if($("#dlg").open)cerrar();
+      if(u&&estado==="invitado"&&hayDatos(D))prueba=copia();
+      cuenta=u;falla="";nube={};espera=null;
+      if(u){estado="cargando";lento=false;if(!prueba)prueba=datosLocales();vigilar()}
+      else{estado="invitado";D=prueba||datosLocales()||base();prueba=null}
+      pintar()},
     datos:recibir,error:fallar});
 }else fallar("sin-nube");
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});

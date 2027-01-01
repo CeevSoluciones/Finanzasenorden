@@ -18,19 +18,36 @@ App personal para registrar gastos, controlar deudas y armar un fondo de emergen
 4. En un par de minutos queda en `https://TU-USUARIO.github.io/Mis-finanzas/`.
 5. Ábrela en el celular y elige **Agregar a pantalla de inicio**.
 
+## Cuentas
+
+Cualquiera puede probar la app sin registrarse, pero lo anotado se pierde al cerrar la página. Al crear una cuenta con correo y contraseña, lo que ya anotó pasa a esa cuenta y desde ahí se sincroniza entre equipos.
+
 ## Firebase
 
-Los datos se guardan en Firestore, en `finanzas/{uid}/datos`, y se sincronizan entre equipos. También se puede anotar sin internet: se sube al volver la conexión.
+Los datos de cada persona se guardan en Firestore, en `finanzas/{uid}/datos`.
 
-1. **Authentication:** habilita Google y agrega `TU-USUARIO.github.io` en los dominios autorizados.
+1. **Authentication > Método de acceso:** habilita *Correo electrónico/contraseña*.
 2. **Firestore:** crea la base en modo de producción.
-3. **Reglas:** entra a la app con tu cuenta. Mostrará las reglas con tu UID listas para copiar; pégalas en Firestore > Reglas y publica.
+3. **Firestore > Reglas:** pega esto y publica. Cada cuenta accede solo a sus propios datos.
 
-`nube.js` es la conexión con Firebase ya empaquetada; `nube.src.js` es su código legible. Para regenerarla: `npm i firebase esbuild` y `npx esbuild nube.src.js --bundle --minify --format=iife --target=es2020 --outfile=nube.js`.
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /finanzas/{uid}/datos/{dato} {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == uid;
+    }
+  }
+}
+```
+
+`nube.js` es la conexión con Firebase ya empaquetada; `nube.src.js` es su código legible. Para regenerarla: `npm i firebase esbuild` y `npx esbuild nube.src.js --bundle --minify --format=iife --target=es2020 --define:PRUEBA=false --outfile=nube.js`.
 
 ## Privacidad
 
-- El repositorio contiene el código y la configuración pública de Firebase, no tus montos. Lo que protege los datos son las reglas de Firestore.
+- El repositorio contiene el código y la configuración pública de Firebase, no los montos. Lo que protege los datos son las reglas de Firestore.
+- Quien administra el proyecto de Firebase puede ver los datos de todos los usuarios desde la consola. La app lo avisa al registrarse.
 - **No subas archivos de respaldo ni claves de cuenta de servicio a este repositorio.**
 - Al salir de la cuenta se borra la copia que queda en ese equipo.
 
