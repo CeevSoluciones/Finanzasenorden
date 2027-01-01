@@ -6,6 +6,9 @@ App personal para registrar gastos, controlar deudas y armar un fondo de emergen
 
 - **Mes:** muestra cómo se reparte el sueldo entre costos directos, indirectos, cuotas, ahorro y lo que queda libre. Al final pregunta qué % del restante va al ahorro.
 - **Gastos:** lista por día, con filtro por categoría o tipo. Los gastos fijos, como el arriendo, se vuelven a anotar cada mes con un toque.
+- **Presupuesto:** tope mensual por categoría y cuánto queda en cada una.
+- **Pagos grandes:** aparta plata cada mes para cuotas que vienen; al pagarlas se descuenta lo apartado.
+- **Comparar meses:** últimos 6 meses y qué categorías subieron o bajaron.
 - **Deudas:** saldo, fecha de término de cada deuda, intereses por pagar y simulación de pagar más cada mes.
 - **Ahorro:** avance hacia un fondo de emergencia calculado con tus costos directos y cuotas.
 - **Ajustes:** categorías, respaldo y exportación a Excel (CSV).
@@ -53,7 +56,7 @@ service cloud.firestore {
 
 ## Cómo calcula
 
-- **Restante** = sueldo y otros ingresos − gastos − cuotas del mes, pagadas o pendientes.
+- **Restante** = sueldo y otros ingresos − gastos − cuotas del mes, pagadas o pendientes − lo apartado para pagos grandes. A la cuota se le resta lo que ya se había apartado.
 - **Deudas:** cada mes se suma el interés al saldo y se resta la cuota. Es una estimación: no incluye seguros, comisiones, multas ni reajuste de la UF. En un crédito en UF, actualiza el saldo en pesos de vez en cuando.
 - **Deudas sin fecha:** suman al total, no a las cuotas del mes. «Buscar fecha para pagar» prueba una cuota contra el sueldo, el gasto mensual promedio y las demás deudas, y busca dejar libre al menos el 20% del sueldo.
 - **Deudas en UTM:** se convierten con la UTM del mes, que se consulta en mindicador.cl. Las cuotas futuras se muestran al valor de hoy, sin IPC futuro.
